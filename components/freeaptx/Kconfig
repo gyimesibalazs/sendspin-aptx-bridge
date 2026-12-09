@@ -1,0 +1,24 @@
+menu "aptX encoder (freeaptx)"
+
+    choice FREEAPTX_ENCODER
+        prompt "aptX encoder implementation"
+        default FREEAPTX_ENCODER_FAST
+        help
+            Both produce the same bitstream (checked by the host tests).
+
+        config FREEAPTX_ENCODER_FAST
+            bool "Project encoder optimised for 32-bit cores (fast/)"
+            help
+                Encoder-only rewrite of libfreeaptx with the 64-bit
+                multiply-accumulate loops restructured for cores without a
+                64-bit add, and a direct 16-bit input path. The libfreeaptx
+                decoder functions are not available in this configuration.
+
+        config FREEAPTX_ENCODER_UPSTREAM
+            bool "Unmodified libfreeaptx"
+            help
+                The vendored library as published, fed 16-bit audio through
+                a 24-bit staging buffer. Encoder and decoder are available.
+    endchoice
+
+endmenu

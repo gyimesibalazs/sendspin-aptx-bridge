@@ -1,0 +1,3 @@
+# Benchmark-only settings, applied after the repository's board defaults.
+# The partition table path is relative to this project directory.
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../../partitions.csv"

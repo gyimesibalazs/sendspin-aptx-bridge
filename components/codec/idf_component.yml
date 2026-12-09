@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=6.0"
+  # SBC encoder. External codec mode removes Bluedroid's own SBC encoder, so
+  # the application encodes SBC itself.
+  espressif/esp_audio_codec: "~2.6.2"

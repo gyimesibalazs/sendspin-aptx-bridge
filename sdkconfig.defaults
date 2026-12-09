@@ -1,0 +1,140 @@
+# Settings common to every board configuration. Board specific settings are in
+# sdkconfig.defaults.wrover / sdkconfig.defaults.wroom (applied after this file).
+# Defaults only seed a new sdkconfig.<board>: after changing this file, delete
+# sdkconfig.<board> (or run "idf.py -B build-<board> fullclean" and delete it)
+# so the change takes effect.
+
+CONFIG_IDF_TARGET="esp32"
+
+# --- CPU, flash, partitions -------------------------------------------------
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESPTOOLPY_MONITOR_BAUD=115200
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
+
+# --- Compiler ---------------------------------------------------------------
+# Performance (-O2) for the whole image; the encoder component sets its own
+# level as well. C++ uses the toolchain default standard (gnu++26), which
+# covers C++20.
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# --- FreeRTOS ---------------------------------------------------------------
+# Run-time statistics give per-task CPU figures (vTaskGetRunTimeStats).
+CONFIG_FREERTOS_HZ=1000
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_USE_STATS_FORMATTING_FUNCTIONS=y
+CONFIG_FREERTOS_VTASKLIST_INCLUDE_COREID=y
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+CONFIG_FREERTOS_RUN_TIME_COUNTER_TYPE_U64=y
+CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER=y
+
+# esp_timer callbacks may be dispatched from the timer interrupt. The stream
+# task's deadline timer uses it: dispatched by the esp_timer task (core 0,
+# below the Wi-Fi and Bluetooth controller tasks) its wake-ups are delayed
+# whenever the radios are busy, and late packets follow.
+CONFIG_ESP_TIMER_SUPPORTS_ISR_DISPATCH_METHOD=y
+
+# --- Watchdogs --------------------------------------------------------------
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=5
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=y
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=y
+CONFIG_ESP_INT_WDT=y
+
+# --- Bluetooth: Bluedroid, Classic only --------------------------------------
+CONFIG_BT_ENABLED=y
+CONFIG_BT_BLUEDROID_ENABLED=y
+CONFIG_BTDM_CTRL_MODE_BR_EDR_ONLY=y
+CONFIG_BTDM_CTRL_MODE_BLE_ONLY=n
+CONFIG_BTDM_CTRL_MODE_BTDM=n
+CONFIG_BT_BLE_ENABLED=n
+CONFIG_BT_CLASSIC_ENABLED=y
+CONFIG_BTDM_CTRL_BR_EDR_MAX_ACL_CONN=2
+CONFIG_BTDM_CTRL_BR_EDR_MAX_SYNC_CONN=0
+# Controller on core 0, Bluedroid host on core 0: core 1 is kept for the
+# audio stream task.
+CONFIG_BTDM_CTRL_PINNED_TO_CORE_0=y
+CONFIG_BT_BLUEDROID_PINNED_TO_CORE_0=y
+
+# A2DP source with the application's own codecs. Three stream endpoints:
+# aptX HD, aptX and SBC, best first (see components/bt_source). External codec
+# mode removes the stack's SBC encoder; the app encodes SBC too. The vendor
+# value length stays at its default, which holds aptX HD's five octets.
+CONFIG_BT_A2DP_ENABLE=y
+CONFIG_BT_A2DP_USE_EXTERNAL_CODEC=y
+CONFIG_BT_A2DP_CODEC_AAC_ENABLED=n
+CONFIG_BT_A2DP_CODEC_VENDOR_ENABLED=y
+CONFIG_BT_A2DP_SEP_NUM_MAX=3
+CONFIG_CODEC_APTX_HD=y
+CONFIG_BT_AVRCP_ENABLED=y
+CONFIG_BT_AVRCP_CT_COVER_ART_ENABLED=n
+CONFIG_BT_SPP_ENABLED=n
+CONFIG_BT_HFP_ENABLE=n
+# The BTC task's deepest log calls come close to the default stack size.
+CONFIG_BT_BTC_TASK_STACK_SIZE=4096
+
+# --- Wi-Fi / lwIP -----------------------------------------------------------
+# Station only. Wi-Fi + Bluedroid nearly fill IRAM on the ESP32; the Wi-Fi and
+# lwIP IRAM speed optimisations are the first thing given up for room.
+CONFIG_ESP_WIFI_SOFTAP_SUPPORT=n
+CONFIG_ESP_WIFI_IRAM_OPT=n
+CONFIG_ESP_WIFI_EXTRA_IRAM_OPT=n
+CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+CONFIG_LWIP_IRAM_OPTIMIZATION=n
+CONFIG_LWIP_EXTRA_IRAM_OPTIMIZATION=n
+
+# --- Coexistence ------------------------------------------------------------
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
+
+# Wi-Fi buffers: the audio stream needs about 1 Mbit/s, far below what the
+# driver defaults are sized for. These are the no-PSRAM defaults; with PSRAM
+# ESP-IDF would otherwise raise them, and the static RX buffers must be in
+# internal (DMA-capable) RAM, so a larger count costs internal heap on the
+# board that has PSRAM.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=10
+CONFIG_ESP_WIFI_RX_BA_WIN=6
+
+# TCP receive side. The audio and the time-sync messages share one TCP
+# connection, so a reply waits behind every byte of audio queued before it.
+# With the lwIP defaults (a 4-segment window, a 6-entry socket mailbox) the
+# receiver can take little more than the audio rate while the radio is
+# shared with Bluetooth: the server's backlog grows, time-sync replies come
+# back too late to be used, clock sync is lost, and the player's buffer runs
+# dry. A window of about 32 KB and a mailbox large enough to hold it let the
+# connection run well ahead of real time, so the server-side backlog drains
+# and replies come back promptly. The window's segments sit in Wi-Fi RX
+# buffers, which are in PSRAM on the board that has it.
+CONFIG_LWIP_TCP_WND_DEFAULT=32768
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=64
+CONFIG_LWIP_TCPIP_RECVMBOX_SIZE=64
+
+# --- Sendspin ---------------------------------------------------------------
+# Roles: player (audio) and controller (speaker buttons). The others cost
+# flash and RAM and have nothing to show on this device; Opus is not offered.
+CONFIG_SENDSPIN_ENABLE_PLAYER=y
+CONFIG_SENDSPIN_ENABLE_CONTROLLER=y
+CONFIG_SENDSPIN_ENABLE_OPUS=n
+CONFIG_SENDSPIN_ENABLE_METADATA=n
+CONFIG_SENDSPIN_ENABLE_COLOR=n
+CONFIG_SENDSPIN_ENABLE_ARTWORK=n
+CONFIG_SENDSPIN_ENABLE_VISUALIZER=n
+CONFIG_SENDSPIN_ENABLE_SOURCE=n
+# The library's threads (decode/sync, protocol) are pthreads and run on
+# either core. Pinned to core 0 with both radio stacks the core saturates:
+# the Bluetooth host tasks then answer late, time-sync replies are handled
+# late, and packets queue until the stack drops them. Pinned to core 1
+# together with the stream task and its encoder, that core runs out instead.
+# Unpinned they take the time either core leaves; the stream task (higher
+# priority) preempts them whenever a packet is due.
+CONFIG_PTHREAD_DEFAULT_CORE_NO_AFFINITY=y
+# mDNS: one service on the station interface; no console commands, no
+# browsing, no soft-AP interface.
+CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
+CONFIG_MDNS_ENABLE_BROWSE=n
+CONFIG_MDNS_PREDEF_NETIF_AP=n

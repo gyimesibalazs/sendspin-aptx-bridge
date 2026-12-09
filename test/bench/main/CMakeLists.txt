@@ -1,0 +1,30 @@
+set(fragments)
+if(BENCH_IRAM)
+    if(FREEAPTX_ENCODER STREQUAL "upstream")
+        list(APPEND fragments "freeaptx_iram.lf")
+    else()
+        list(APPEND fragments "freeaptx_fast_iram.lf")
+    endif()
+endif()
+
+idf_component_register(
+    SRCS "bench_main.c"
+    PRIV_REQUIRES freeaptx nvs_flash esp_wifi esp_netif esp_event esp_timer bt
+    LDFRAGMENTS ${fragments})
+
+list(JOIN BENCH_OPT " " opt_text)
+set(variant "enc=${FREEAPTX_ENCODER} opt=${opt_text}")
+if(NOT BENCH_OPT)
+    set(variant "enc=${FREEAPTX_ENCODER} opt=component-default")
+endif()
+if(BENCH_IRAM)
+    string(APPEND variant " code=IRAM")
+else()
+    string(APPEND variant " code=flash")
+endif()
+if(BENCH_PROFILE)
+    string(APPEND variant " profile")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE APTX_FAST_PROFILE)
+    target_include_directories(${COMPONENT_LIB} PRIVATE "${BOARD_ROOT}/components/freeaptx/fast")
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE "BENCH_VARIANT=\"${variant}\"")

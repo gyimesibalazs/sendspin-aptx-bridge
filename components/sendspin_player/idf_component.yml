@@ -1,0 +1,8 @@
+dependencies:
+  idf: ">=6.0"
+  # Sendspin client library (Apache-2.0). Exact version: the glue relies on
+  # its threading and accounting contract (docs/integration-guide.md of the
+  # library), which changes between minor versions.
+  sendspin/sendspin-cpp: "0.10.0"
+  # _sendspin._tcp announcement for server discovery.
+  espressif/mdns: "~1.15.1"

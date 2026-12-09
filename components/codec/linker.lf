@@ -1,0 +1,16 @@
+# The aptX encoder's read-only tables in internal RAM instead of flash.
+#
+# On the ESP32, flash (code and read-only data) and PSRAM are read through
+# one small two-way cache per core. The encoder's inner loop reads its code
+# and its tables on every sample; when the link places them at addresses
+# that share cache sets with each other and with other data the loop
+# touches, every pass evicts what the next one needs and encoding becomes
+# several times slower. Which addresses collide depends on the size of
+# everything linked before them, so an unrelated change anywhere in the
+# firmware can turn a fast encoder into one that no longer keeps up with
+# the packet rate. With the tables (a few KB) in internal RAM, only the
+# encoder's code goes through the cache, and it alone cannot collide.
+[mapping:freeaptx_tables]
+archive: libfreeaptx.a
+entries:
+    aptx_enc_fast (noflash_data)

@@ -1,0 +1,15 @@
+menu "A2DP source codecs (codec)"
+
+    config CODEC_APTX_HD
+        bool "aptX HD"
+        depends on BT_A2DP_CODEC_VENDOR_ENABLED
+        default y
+        help
+            Build the aptX HD back end (codec_aptx_hd_ops) and accept aptX HD
+            in the vendor codec operations. aptX HD needs
+            BT_A2DP_CODEC_VENDOR_VALUE_LEN_MAX >= 5 and a third stream
+            endpoint (BT_A2DP_SEP_NUM_MAX = 3) to be offered next to aptX and
+            SBC. Off: aptX HD is refused like any unknown vendor codec and
+            only aptX and SBC are available.
+
+endmenu

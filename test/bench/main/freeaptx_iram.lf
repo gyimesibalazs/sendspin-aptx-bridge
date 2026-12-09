@@ -1,0 +1,7 @@
+# Benchmark variant: run the aptX encoder from IRAM instead of through the
+# flash cache. Code only; the read-only tables stay in flash.
+[mapping:freeaptx_iram]
+archive: libfreeaptx.a
+entries:
+    freeaptx (noflash_text)
+    aptx16 (noflash_text)

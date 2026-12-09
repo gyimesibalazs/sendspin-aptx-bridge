@@ -1,0 +1,23 @@
+menu "aptX bridge proof of concept"
+
+config POC_PIPE_MS
+    int "Audio pipe depth (ms)"
+    range 40 1000
+    default 300 if SPIRAM
+    default 100
+    help
+        Depth of the PCM pipe between the test-signal generator and the
+        Bluetooth stream task. Without external RAM it is taken from internal
+        RAM, which the Bluetooth stack also needs.
+
+config POC_WIFI_SCAN
+    bool "Periodic Wi-Fi scan at start"
+    default n
+    help
+        Scan for access points periodically as radio load, so Bluetooth is
+        measured with coexistence active. A scan takes the shared radio away
+        from the audio link for long enough to cause audible gaps, so it is
+        off by default and meant for load tests only. Switchable at run time
+        with the "wifi on|off" command.
+
+endmenu

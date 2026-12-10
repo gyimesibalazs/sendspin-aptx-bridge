@@ -32,7 +32,7 @@ extern "C" {
 #define CFG_VOLUME_MAX            100
 #define CFG_RATE_44K              44100
 #define CFG_RATE_48K              48000
-/* Sendspin audio buffer in KiB; 0 means "sized for the board". */
+/* Sendspin audio buffer in KiB; 0 means the Sendspin library's default. */
 #define CFG_SENDSPIN_BUF_MIN_KB   16
 #define CFG_SENDSPIN_BUF_MAX_KB   4096
 

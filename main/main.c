@@ -410,6 +410,7 @@ void app_main(void)
 {
     poc_logtap_start(true);
     mem_report_boot_info();
+    mem_report_require_psram();
     mem_report_log("boot");
 
     nvs_init();

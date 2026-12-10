@@ -27,7 +27,6 @@ static esp_err_t s_write_err;
 static unsigned s_writes;
 static int s_lock_depth;
 static uint8_t s_mac[6] = { 0x24, 0x0a, 0xc4, 0x12, 0xab, 0xcd };
-static bool s_psram = true;
 
 void fake_reset(void)
 {
@@ -35,14 +34,12 @@ void fake_reset(void)
     s_open_err = ESP_OK;
     s_write_err = ESP_OK;
     s_writes = 0;
-    s_psram = true;
 }
 
 void fake_fail_open(esp_err_t err) { s_open_err = err; }
 void fake_fail_writes(esp_err_t err) { s_write_err = err; }
 unsigned fake_write_count(void) { return s_writes; }
 void fake_set_mac(const uint8_t mac[6]) { memcpy(s_mac, mac, 6); }
-void fake_set_psram(bool present) { s_psram = present; }
 
 static entry_t *find(const char *key)
 {
@@ -193,11 +190,6 @@ void cfg_port_unlock(void)
 {
     assert(s_lock_depth == 1);
     s_lock_depth--;
-}
-
-bool cfg_port_has_psram(void)
-{
-    return s_psram;
 }
 
 void cfg_port_get_mac(uint8_t mac[6])

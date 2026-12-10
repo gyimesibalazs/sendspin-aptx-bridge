@@ -89,11 +89,8 @@ static const bench_case_t s_cases[] = {
 #define MAX_FRAMES       (168 * APTX16_FRAMES_PER_CODEWORD)
 #define MAX_BYTES        672
 
-#if CONFIG_SPIRAM
+/* Printed in every result line; the firmware has one board configuration. */
 #define BOARD_NAME "wrover"
-#else
-#define BOARD_NAME "wroom"
-#endif
 
 #define SINE_BITS 10
 #define SINE_LEN  (1 << SINE_BITS)

@@ -7,17 +7,14 @@ Where the two documents disagree, this one holds.
 
 ### Board
 
-- Full bridge: ESP32-WROVER (4 MB PSRAM, 4 MB flash is enough). sendspin-cpp needs far more internal RAM than
-  Wi-Fi plus Bluedroid leave free without PSRAM (inbound ring, decoder buffers, three task stacks).
-- ESP32-WROOM-32 (no PSRAM): supported for the Bluetooth-only builds (encoder benchmark, A2DP proof of concept).
-  The full bridge on a WROOM is a stretch goal, decided on measured free heap; see "WROOM track" below.
-- All board differences live in `sdkconfig.defaults.wrover` / `sdkconfig.defaults.wroom`; code asks the heap
-  (`heap_caps_malloc_prefer`) and never assumes PSRAM.
+- ESP32 with PSRAM (WROVER class; 4 MB PSRAM, 4 MB flash is enough) is the only target. sendspin-cpp needs far
+  more internal RAM than Wi-Fi plus Bluedroid leave free without PSRAM (inbound ring, decoder buffers, three task
+  stacks). The configuration is `sdkconfig.defaults`; the firmware refuses to start without PSRAM.
 
 ### ESP-IDF
 
 - The A2DP source vendor codec API exists only on the master branch (v6.3-dev); no release branch or tag has it.
-  The project pins a master commit; the hash is recorded in `DECISIONS.md` and checked at configure time.
+  The project pins a master commit; the hash is recorded in `tools/ci/idf-version` and checked at configure time.
 - Kconfig: `BT_A2DP_ENABLE`, `BT_A2DP_USE_EXTERNAL_CODEC`, `BT_A2DP_CODEC_VENDOR_ENABLED`,
   `BT_A2DP_CODEC_VENDOR_VALUE_LEN_MAX` (default 11, enough for aptX HD's 5 value octets),
   `BT_A2DP_SEP_NUM_MAX=3`.
@@ -133,19 +130,19 @@ Packages 1 and 2 run in parallel; then 3 and 4 in parallel; then 5; then 6.
 
 | Gate | Measured by | Pass |
 |------|-------------|------|
-| G0 boot | package 1 | Wi-Fi and Bluedroid A2DP source both initialised; free internal heap and PSRAM logged, with and without PSRAM enabled |
+| G0 boot | package 1 | Wi-Fi and Bluedroid A2DP source both initialised; free internal heap and PSRAM logged |
 | G1 encoder | package 1 | aptX encode ≤ 40 % of one core at 240 MHz with radios active (stop above 60 %) |
 | G2 aptX link | package 3 + owner listening | aptX negotiated, clean tone and clip, zero send failures over 30 min; forced SBC also plays |
 | G3 bridge | package 5 + owner listening | a track from Music Assistant plays over aptX for 2 h, no dropouts, ≥ 15 % idle per core |
 | G4 soak | package 6 + owner | 24 h with speaker power cycles and a Wi-Fi outage, no manual reset |
 
-## WROOM track
+## WROOM track (dropped)
 
-- G0 logs free internal heap with PSRAM disabled on the same board; that is the WROOM budget.
-- Bluetooth-only builds (G1, G2) are built for both configurations from the start.
-- The full bridge on a WROOM is attempted only after G3, and only if the measured budget makes it plausible:
-  PCM transport, minimum sendspin buffer capacity, reduced Wi-Fi buffers, IRAM optimisations off. If it does not
-  fit, the WROOM remains a Bluetooth-only test target.
+A configuration for boards without PSRAM was planned as a stretch goal and has been dropped: the Sendspin client
+does not fit next to Wi-Fi and Bluetooth Classic in internal RAM, and the reductions it would need (a small
+network buffer, fewer Wi-Fi buffers, the Wi-Fi IRAM optimisations off) take away the margin the bridge needs to
+keep playing while the radio is shared. The firmware, the proof of concept and the benchmark are built for the
+PSRAM configuration only.
 
 ## Owner input needed
 

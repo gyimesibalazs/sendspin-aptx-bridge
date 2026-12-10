@@ -870,27 +870,7 @@ static void test_bt_link_settings(void)
     CHECK(cfg_get_bt_master());
 }
 
-/* Without PSRAM the PCM ring lives in internal RAM: a smaller default. */
-static void test_ring_default_board(void)
-{
-    cfg_test_forget();
-    fake_reset();
-    fake_set_psram(false);
-    CHECK(cfg_init() == ESP_OK);
-    CHECK(cfg_get_ring_ms() == CFG_DEFAULT_RING_MS_NO_PSRAM);
-    /* A stored value wins on either board. */
-    CHECK(cfg_set_ring_ms(300) == ESP_OK);
-    reboot();
-    CHECK(cfg_get_ring_ms() == 300);
-    /* A factory reset restores the default of the board it runs on. */
-    CHECK(cfg_factory_reset() == ESP_OK);
-    CHECK(cfg_get_ring_ms() == CFG_DEFAULT_RING_MS_NO_PSRAM);
-
-    boot_clean();
-    CHECK(cfg_get_ring_ms() == CFG_DEFAULT_RING_MS);
-}
-
-/* rate and bits: values, persistence, events, per-board defaults. */
+/* rate and bits: values, persistence, events, defaults. */
 static void test_audio_format(void)
 {
     boot_clean();
@@ -934,22 +914,6 @@ static void test_audio_format(void)
     CHECK(cfg_factory_reset() == ESP_OK);
     CHECK(cfg_get_rate() == 48000);
 
-    /* Without PSRAM: 44.1 kHz / 16 bits; a stored value still wins. */
-    cfg_test_forget();
-    fake_reset();
-    fake_set_psram(false);
-    CHECK(cfg_init() == ESP_OK);
-    CHECK(cfg_get_rate() == CFG_DEFAULT_RATE_NO_PSRAM);
-    CHECK(cfg_get_bits() == CFG_DEFAULT_BITS_NO_PSRAM);
-    CHECK(CFG_DEFAULT_RATE_NO_PSRAM == 44100 && CFG_DEFAULT_BITS_NO_PSRAM == 16);
-    CHECK(cfg_set_rate(48000) == ESP_OK);
-    CHECK(cfg_set_bits(24) == ESP_OK);
-    reboot();
-    CHECK(cfg_get_rate() == 48000);
-    CHECK(cfg_get_bits() == 24);
-    CHECK(cfg_factory_reset() == ESP_OK);
-    CHECK(cfg_get_rate() == 44100);
-    CHECK(cfg_get_bits() == 16);
     boot_clean();
 }
 
@@ -980,7 +944,6 @@ static const test_t s_tests[] = {
     { "factory_reset", test_factory_reset },
     { "sendspin_settings", test_sendspin_settings },
     { "bt_link_settings", test_bt_link_settings },
-    { "ring_default_board", test_ring_default_board },
     { "audio_format", test_audio_format },
 };
 

@@ -2,7 +2,7 @@
 # Flash an ESP-IDF build directory through the Windows COM port.
 #
 #   tools/flash.sh <build-dir>
-#   PORT=COM7 tools/flash.sh build-wroom
+#   PORT=COM7 tools/flash.sh build-spk-wrover
 #   tools/flash.sh --erase <build-dir>     erase the whole flash first
 #
 # Reads <build-dir>/flasher_args.json (written by idf.py build), so offsets,

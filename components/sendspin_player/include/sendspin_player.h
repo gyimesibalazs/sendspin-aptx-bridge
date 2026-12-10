@@ -131,16 +131,15 @@
  *   application create a new pipe and hand it over
  *   (sendspin_player_set_pipe()), which restarts the client the same way.
  *
- * Memory
- *   With PSRAM: the library's audio buffer (sendspin_buf, default about
+ * Memory (PSRAM is required)
+ *   The library's audio buffer (sendspin_buf, default about
  *   1 MB; the ring the library allocates is somewhat larger), its inbound
  *   ring, Noise buffers and decode buffer are placed in PSRAM; the stacks
  *   of SsSync, SsProto and the HTTP server stay internal unless
  *   CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM is set, in which case SsProto
  *   and the HTTP server move to PSRAM (they never write flash, and their
- *   work is not timing critical). Without PSRAM (detected at run time):
- *   a 32 KiB audio buffer and a correspondingly smaller min_buffer_ms; all
- *   of it is internal RAM.
+ *   work is not timing critical). A smaller sendspin_buf lowers
+ *   min_buffer_ms to what still fits the buffer.
  */
 
 #pragma once

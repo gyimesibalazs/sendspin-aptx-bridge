@@ -59,8 +59,6 @@ constexpr int64_t START_GRACE_US = 3000000;
 constexpr int64_t VOLUME_ECHO_US = 1500000;
 constexpr uint8_t VOLUME_STEP = 5;
 constexpr int64_t RESTART_RETRY_US = 5000000;
-// Audio buffer without PSRAM (internal RAM). With PSRAM the library default.
-constexpr size_t BUFFER_NO_PSRAM = 32 * 1024;
 // The library holds one admitted connection plus two still in their
 // handshake, and needs one socket more to turn a surplus server away with a
 // goodbye; with fewer sockets a server that reconnects while its old
@@ -99,7 +97,6 @@ sendspin_player_config_t s_cfg;
 QueueHandle_t s_queue;
 nvs_handle_t s_nvs;
 bool s_nvs_ok;
-bool s_psram;
 
 // Library notify target: set and cleared by the player task around client
 // construction and destruction; the in-flight count lets the player task wait
@@ -600,7 +597,7 @@ size_t buffer_capacity()
     if (kb != 0) {
         return (size_t)kb * 1024u;
     }
-    return s_psram ? PlayerRoleConfig::DEFAULT_AUDIO_BUFFER_CAPACITY : BUFFER_NO_PSRAM;
+    return PlayerRoleConfig::DEFAULT_AUDIO_BUFFER_CAPACITY;
 }
 
 // Worst-case bytes per ms of any advertised format: PCM at the pipe's rate
@@ -664,8 +661,8 @@ bool build_client()
 #if CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM
     // Neither task writes flash (which needs the stack in internal RAM)
     // and neither is timing critical.
-    cc.httpd_psram_stack = s_psram;
-    cc.protocol_task_psram_stack = s_psram;
+    cc.httpd_psram_stack = true;
+    cc.protocol_task_psram_stack = true;
 #else
     cc.httpd_psram_stack = false;
     cc.protocol_task_psram_stack = false;
@@ -1280,7 +1277,6 @@ extern "C" esp_err_t sendspin_player_start(const sendspin_player_config_t *cfg)
         return ESP_ERR_INVALID_STATE;
     }
     s_cfg = *cfg;
-    s_psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
     s_rate.store(audio_pipe_rate(cfg->pipe));
     s_bits.store((uint8_t)audio_pipe_bits(cfg->pipe));
 

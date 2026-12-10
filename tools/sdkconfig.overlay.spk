@@ -1,0 +1,10 @@
+# Overlay "spk": the bridge plus the read-only speaker control channel
+# (components/speaker_ctl, console command "spk"). Applied after
+# sdkconfig.defaults:
+#   idf.py -B build-spk-wrover -DOVERLAY=spk build
+# The SPP and SDP client parts of the Bluetooth stack are needed only here;
+# the normal build leaves them off.
+CONFIG_SPEAKER_CTL=y
+CONFIG_BT_SPP_ENABLED=y
+CONFIG_BT_SDP_COMMON_ENABLED=y
+CONFIG_SPEAKER_CTL_IDLE_S=30

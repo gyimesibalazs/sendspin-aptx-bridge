@@ -96,11 +96,8 @@ uint64_t ap_port_now_ms(void)
     return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
 }
 
-void *ap_port_ring_alloc(size_t bytes, bool *word_only)
+void *ap_port_ring_alloc(size_t bytes)
 {
-    /* The host has no word-only memory; the word path is used anyway so the
-     * host tests cover the copy the firmware uses on a board without PSRAM. */
-    *word_only = true;
     return malloc(bytes);
 }
 

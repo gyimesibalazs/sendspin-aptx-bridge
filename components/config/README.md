@@ -4,9 +4,7 @@ Settings, serial console and Wi-Fi station for the bridge. The contracts
 are in the headers:
 
 - `include/cfg_settings.h`: settings in NVS (namespace `bridge_cfg`),
-  cached in RAM, change listeners, text interface for the console. Board
-  dependent defaults (the PCM ring depth, the sampling rate and the sample
-  width) follow `cfg_port_has_psram()`.
+  cached in RAM, change listeners, text interface for the console.
 - `include/cfg_values.h`: parsing and formatting of values (Bluetooth
   address, codec and transport names, on/off, ranges, names); no ESP-IDF
   dependency.

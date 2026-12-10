@@ -28,6 +28,7 @@ idf_component_register(
         audio_pipe
         config
         sendspin_player
+        speaker_ctl
         nvs_flash
         esp_wifi
         esp_netif

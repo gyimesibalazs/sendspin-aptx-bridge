@@ -28,7 +28,6 @@ struct audio_pipe {
     ap_port_t *port;
     uint8_t *ring;
     uint32_t cap;
-    bool ring_words;       /* ring takes 32-bit accesses only (see ring_put) */
     uint32_t rate;
     uint8_t bits;          /* 16: int16_t samples; 24: int32_t samples holding 24-bit values */
     uint8_t frame_bytes;   /* 4 or 8 */
@@ -68,7 +67,7 @@ audio_pipe_t *audio_pipe_create_fmt(uint32_t capacity_frames, uint32_t rate, uns
     p->bits = (uint8_t)bits;
     p->frame_bytes = (uint8_t)audio_pipe_frame_bytes_for(bits);
     p->port = ap_port_create();
-    p->ring = ap_port_ring_alloc((size_t)capacity_frames * p->frame_bytes, &p->ring_words);
+    p->ring = ap_port_ring_alloc((size_t)capacity_frames * p->frame_bytes);
     if (p->port == NULL || p->ring == NULL) {
         audio_pipe_destroy(p);
         return NULL;
@@ -93,74 +92,15 @@ void audio_pipe_destroy(audio_pipe_t *p)
     free(p);
 }
 
-/* Ring copies in 32-bit words: a frame is one word (16-bit) or two (24-bit). */
-typedef uint32_t __attribute__((may_alias)) ring_word_t;
-
-/* Word copies for a ring that takes 32-bit accesses only. The ring side is
- * volatile so the compiler cannot turn the loop into a memcpy call, which may
- * access single bytes. The caller's buffer may be unaligned. */
-static void words_in(void *ring, const void *src, uint32_t n)
-{
-    volatile ring_word_t *d = (volatile ring_word_t *)ring;
-    if (((uintptr_t)src & 3u) == 0) {
-        const ring_word_t *s = (const ring_word_t *)src;
-        for (uint32_t i = 0; i < n; i++) {
-            d[i] = s[i];
-        }
-    } else {
-        const uint8_t *s = (const uint8_t *)src;
-        for (uint32_t i = 0; i < n; i++) {
-            uint32_t v;
-            memcpy(&v, s + 4u * i, 4);
-            d[i] = v;
-        }
-    }
-}
-
-static void words_out(void *dst, const void *ring, uint32_t n)
-{
-    const volatile ring_word_t *s = (const volatile ring_word_t *)ring;
-    if (((uintptr_t)dst & 3u) == 0) {
-        ring_word_t *d = (ring_word_t *)dst;
-        for (uint32_t i = 0; i < n; i++) {
-            d[i] = s[i];
-        }
-    } else {
-        uint8_t *d = (uint8_t *)dst;
-        for (uint32_t i = 0; i < n; i++) {
-            uint32_t v = s[i];
-            memcpy(d + 4u * i, &v, 4);
-        }
-    }
-}
-
-static void put_frames(const audio_pipe_t *p, uint8_t *ring, const void *src, uint32_t n)
-{
-    if (p->ring_words) {
-        words_in(ring, src, n * (p->frame_bytes / 4u));
-    } else {
-        memcpy(ring, src, (size_t)n * p->frame_bytes);
-    }
-}
-
-static void get_frames(const audio_pipe_t *p, void *dst, const uint8_t *ring, uint32_t n)
-{
-    if (p->ring_words) {
-        words_out(dst, ring, n * (p->frame_bytes / 4u));
-    } else {
-        memcpy(dst, ring, (size_t)n * p->frame_bytes);
-    }
-}
-
 /* Copy n frames in the pipe's format into the ring at frame counter pos, wrapping. */
 static void ring_put_native(audio_pipe_t *p, uint32_t pos, const uint8_t *src, uint32_t n)
 {
     uint32_t at = pos % p->cap;
     uint32_t first = p->cap - at < n ? p->cap - at : n;
 
-    put_frames(p, p->ring + (size_t)at * p->frame_bytes, src, first);
+    memcpy(p->ring + (size_t)at * p->frame_bytes, src, (size_t)first * p->frame_bytes);
     if (n > first) {
-        put_frames(p, p->ring, src + (size_t)first * p->frame_bytes, n - first);
+        memcpy(p->ring, src + (size_t)first * p->frame_bytes, (size_t)(n - first) * p->frame_bytes);
     }
 }
 
@@ -169,9 +109,9 @@ static void ring_get(const audio_pipe_t *p, uint32_t pos, void *dst, uint32_t n)
     uint32_t at = pos % p->cap;
     uint32_t first = p->cap - at < n ? p->cap - at : n;
 
-    get_frames(p, dst, p->ring + (size_t)at * p->frame_bytes, first);
+    memcpy(dst, p->ring + (size_t)at * p->frame_bytes, (size_t)first * p->frame_bytes);
     if (n > first) {
-        get_frames(p, (uint8_t *)dst + (size_t)first * p->frame_bytes, p->ring, n - first);
+        memcpy((uint8_t *)dst + (size_t)first * p->frame_bytes, p->ring, (size_t)(n - first) * p->frame_bytes);
     }
 }
 

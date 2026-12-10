@@ -1,6 +1,6 @@
 # On-device aptX encoder benchmark (gate G1). Uses the firmware's freeaptx
-# component and the same board configurations as the firmware:
-#   idf.py -B build-wrover build          idf.py -B build-wroom build
+# component and the same configuration as the firmware:
+#   idf.py -B build-wrover build
 #
 # Variants (cache variables, set at first configure of a build directory):
 #   -DFREEAPTX_ENCODER=upstream   unmodified libfreeaptx instead of the default
@@ -10,8 +10,8 @@
 #   -DBENCH_PROFILE=ON     fast encoder only: count CPU cycles per encoder stage
 #                          and print a PROFILE line per phase (the counting
 #                          adds a little overhead of its own)
-# Give each variant its own build directory ending in the board name, for
-# example: idf.py -B build-O2-wrover -DBENCH_OPT=-O2 build
+# Give each variant its own build directory, for example:
+#   idf.py -B build-O2-wrover -DBENCH_OPT=-O2 build
 cmake_minimum_required(VERSION 3.22)
 
 set(BOARD_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")

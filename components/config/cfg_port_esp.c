@@ -4,7 +4,6 @@
 
 #include <string.h>
 
-#include "esp_heap_caps.h"
 #include "esp_mac.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -104,11 +103,6 @@ void cfg_port_get_mac(uint8_t mac[6])
     if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
         memset(mac, 0, 6);
     }
-}
-
-bool cfg_port_has_psram(void)
-{
-    return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
 }
 
 const char *cfg_port_err_name(esp_err_t err)

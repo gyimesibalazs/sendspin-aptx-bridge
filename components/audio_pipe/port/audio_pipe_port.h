@@ -31,11 +31,8 @@ bool ap_port_wait(ap_port_t *port, uint32_t timeout_ms);
 
 uint64_t ap_port_now_ms(void);
 
-/* Ring storage: PSRAM preferred, internal RAM as fallback. *word_only is
- * set when the storage takes 32-bit accesses only (instruction RAM): the
- * pipe then copies whole frames as 32-bit words and never reads or writes
- * single bytes there. */
-void *ap_port_ring_alloc(size_t bytes, bool *word_only);
+/* Ring storage: PSRAM preferred, internal RAM as fallback. */
+void *ap_port_ring_alloc(size_t bytes);
 void ap_port_ring_free(void *mem);
 
 #endif /* AUDIO_PIPE_PORT_H */

@@ -115,12 +115,20 @@ Run from the repository root. Useful variants:
   - `config.defaults`, `.persist`, `.invalid_stored`, `.set_by_key`,
     `.secrets`, `.notify`, `.unchanged_no_write`, `.write_failure`,
     `.open_failure`, `.speaker`, `.factory_reset`, `.sendspin_settings`,
-    `.ring_default_board`: the settings store (defaults, values surviving a
-    simulated reboot, bad stored data falling back to defaults, the
-    console's text interface, the password never appearing in formatted
-    output, change listeners, no flash write for an unchanged value, storage
-    errors leaving the cache unchanged, the Sendspin options, the ring
-    default on a board without PSRAM).
+    `.bt_link_settings`, `.audio_format`: the settings store (defaults,
+    values surviving a simulated reboot, bad stored data falling back to
+    defaults, the console's text interface, the password never appearing in
+    formatted output, change listeners, no flash write for an unchanged
+    value, storage errors leaving the cache unchanged, the Sendspin and
+    Bluetooth link options, sampling rate and sample width).
+- `speaker_ctl/`: tests for the protocol part of `components/speaker_ctl`
+  (`spk_proto.c`, built as `speaker_ctl_host`; the RFCOMM transport is
+  target-only), with frames built from `docs/SPEAKER_PROTOCOL.md`:
+  `speaker_ctl.build_requests`, `.refuses_writes` (setting commands can
+  never be built), `.parse_device_info`, `.short_payload`, `.checksum`
+  (both frame variants, wrong sums), `.truncated`, `.bad_header`,
+  `.unknown_frame`, `.rx_split_and_joined` (stream reassembly with
+  garbage), `.rx_bad_csum_and_overflow`, `.eq_helpers`, `.hex`.
 
 To add a group (for example a ring buffer or codec interface test), create a
 subdirectory with its own `CMakeLists.txt`, add it with `add_subdirectory()`

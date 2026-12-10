@@ -42,10 +42,6 @@ void cfg_port_unlock(void);
 /* Station MAC (for the default player name). */
 void cfg_port_get_mac(uint8_t mac[6]);
 
-/* True when external RAM (PSRAM) is available to the heap; board-dependent
- * defaults are chosen from it. */
-bool cfg_port_has_psram(void);
-
 const char *cfg_port_err_name(esp_err_t err);
 
 #ifdef ESP_PLATFORM

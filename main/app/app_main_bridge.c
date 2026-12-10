@@ -54,6 +54,8 @@
  *                    (default auto; auto/off stored as setting bt_afh), or
  *                    mark a fixed channel range bad until the next reboot
  *   bt hdpkt OCTETS  diagnostics: aptX HD packet size, from the next connect
+ * With CONFIG_SPEAKER_CTL (off by default) also "spk", which reads the
+ * speaker's settings over its vendor control channel (see speaker_ctl.h).
  */
 
 #include <inttypes.h>
@@ -82,6 +84,9 @@
 #include "codec.h"
 #include "mem_report.h"
 #include "sendspin_player.h"
+#if CONFIG_SPEAKER_CTL
+#include "speaker_ctl.h"
+#endif
 
 static const char *TAG = "bridge";
 
@@ -164,9 +169,6 @@ static void on_bt_event(const bt_source_event_t *evt, void *ctx)
     switch (evt->id) {
     case BT_SOURCE_EVT_STATE:
         ESP_LOGI(TAG, "speaker link: %s", bt_source_state_name(evt->state));
-        /* Each link and stream state comes with its own allocations in the
-         * Bluetooth stack (connection, codec, stream buffers). */
-        mem_report_log(bt_source_state_name(evt->state));
         break;
     case BT_SOURCE_EVT_CODEC:
         ESP_LOGI(TAG, "codec %s %" PRIu32 " Hz %u-bit input mtu %u payload %u frames/packet %u (%" PRIu32
@@ -684,10 +686,10 @@ void app_main(void)
     app_log_start();
     bt_source_log_tap_start(true);
     mem_report_boot_info();
+    mem_report_require_psram();
     mem_report_log("boot");
 
     nvs_init();
-    mem_report_log("nvs");
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     /* An NVS failure leaves defaults in RAM; the device stays usable. */
     esp_err_t err = cfg_init();
@@ -698,15 +700,12 @@ void app_main(void)
     s_app_q = xQueueCreate(8, sizeof(app_msg_t));
     ESP_ERROR_CHECK(s_app_q != NULL ? ESP_OK : ESP_ERR_NO_MEM);
     ESP_ERROR_CHECK(cfg_on_change(on_cfg_change, NULL));
-    mem_report_log("settings");
 
     ESP_ERROR_CHECK(wifi_start_sta());
-    mem_report_log("wifi");
 
     cfg_console_register(&s_bt_cmd);
     cfg_status_register(bt_status, NULL);
     ESP_ERROR_CHECK(cfg_console_start());
-    mem_report_log("console");
 
     uint32_t ring_ms = cfg_get_ring_ms();
     uint32_t rate = cfg_get_rate();
@@ -717,7 +716,6 @@ void app_main(void)
         ESP_LOGE(TAG, "no memory for the audio pipe (%" PRIu32 " ms, %" PRIu32 " Hz, %u-bit)", ring_ms, rate, bits);
         abort();
     }
-    mem_report_log("pipe");
 
     /* Static: app_main returns, bt_source may keep the pointers. */
     static uint8_t addr[6];
@@ -735,14 +733,20 @@ void app_main(void)
     bc.pipe = s_pipe;
     apply_link_settings();
     ESP_ERROR_CHECK(bt_source_init(&bc));
-    mem_report_log("bt");
+#if CONFIG_SPEAKER_CTL
+    /* Registers the console command only; the stack parts start at the first query. */
+    err = speaker_ctl_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "speaker control: %s", esp_err_to_name(err));
+    }
+#endif
 
     sendspin_player_config_t sc = SENDSPIN_PLAYER_CONFIG_DEFAULT();
     sc.pipe = s_pipe;
     sc.pipe_ms = ring_ms;
     sc.software_version = BRIDGE_SOFTWARE_VERSION;
     ESP_ERROR_CHECK(sendspin_player_start(&sc));
-    mem_report_log("sendspin");
+    mem_report_log("started");
 
     xTaskCreatePinnedToCore(app_task, "bridge", APP_TASK_STACK, NULL, 2, NULL, 0);
     ESP_LOGI(TAG, "bridge running (pipe %" PRIu32 " ms, %" PRIu32 " Hz, %u-bit); type 'help' for commands", ring_ms,

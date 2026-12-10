@@ -74,17 +74,15 @@ static void set_defaults(cache_t *c)
     c->name_is_default = true;
     c->codec = CFG_CODEC_AUTO;
     c->delay_ms = CFG_DEFAULT_OUTPUT_DELAY_MS;
-    c->ring_ms = cfg_port_has_psram() ? CFG_DEFAULT_RING_MS : CFG_DEFAULT_RING_MS_NO_PSRAM;
+    c->ring_ms = CFG_DEFAULT_RING_MS;
     c->volume = CFG_DEFAULT_VOLUME;
     c->transport = CFG_TRANSPORT_AUTO;
     c->sendspin_buf_kb = 0;
     c->sendspin_guest = false;
     c->bt_afh_auto = true;
     c->bt_master = true;
-    /* Without PSRAM the pipe and the Bluetooth PCM buffer are internal RAM,
-     * which 48 kHz and 24-bit samples would enlarge by more than half. */
-    c->rate = cfg_port_has_psram() ? CFG_DEFAULT_RATE : CFG_DEFAULT_RATE_NO_PSRAM;
-    c->bits = cfg_port_has_psram() ? CFG_DEFAULT_BITS : CFG_DEFAULT_BITS_NO_PSRAM;
+    c->rate = CFG_DEFAULT_RATE;
+    c->bits = CFG_DEFAULT_BITS;
 }
 
 static bool rate_valid(uint32_t hz)
@@ -1048,7 +1046,7 @@ esp_err_t cfg_set_by_key(const char *key, const char *value, char *msg, size_t m
     case K_SS_BUF:
         err = cfg_parse_uint(value, 0, CFG_SENDSPIN_BUF_MAX_KB, &v) ? cfg_set_sendspin_buf_kb(v)
                                                                    : ESP_ERR_INVALID_ARG;
-        reason = "sendspin_buf must be 0 (sized for the board) or an integer 16..4096 (KiB)";
+        reason = "sendspin_buf must be 0 (library default) or an integer 16..4096 (KiB)";
         break;
     case K_SS_GUEST: {
         bool on;

@@ -1,0 +1,132 @@
+# Host tests, firmware builds, release files and (for v* tags) a GitHub
+# Release. The steps live in tools/ci/ so they can be run locally as well.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer push to the same branch makes the older run pointless; tag runs
+  # are never cancelled, since they publish a release.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  host-tests:
+    name: Host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and run test/host (without the benchmark label)
+        run: tools/ci/host-tests.sh build-host-ci
+
+  firmware:
+    name: Firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history and tags: the release files are named after
+          # "git describe", and ESP-IDF stamps the same into the app image.
+          fetch-depth: 0
+
+      - name: Version and ESP-IDF pin
+        id: version
+        run: |
+          {
+            echo "version=$(git describe --tags --always --dirty)"
+            echo "idf=$(tr -d '[:space:]' < tools/ci/idf-version)"
+            echo "python=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+          } >> "$GITHUB_OUTPUT"
+          # Outside the checkout, so the build never sees them as part of
+          # the project; fixed paths, since the Python environment that
+          # install.sh creates refers to them.
+          {
+            echo "IDF_DIR=$HOME/esp-idf"
+            echo "IDF_TOOLS_PATH=$HOME/.espressif"
+          } >> "$GITHUB_ENV"
+
+      - name: Build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ninja-build flex bison gperf python3-venv libusb-1.0-0
+
+      # The ESP-IDF tree (with submodules) and its tools are cached per
+      # pinned commit and Python version: a cache hit skips the download and
+      # install.sh entirely. Changing tools/ci/idf-version starts a new cache.
+      - name: Cache ESP-IDF
+        id: idf-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.IDF_DIR }}
+            ${{ env.IDF_TOOLS_PATH }}
+          key: idf-${{ runner.os }}-${{ steps.version.outputs.idf }}-py${{ steps.version.outputs.python }}-esp32
+
+      - name: Install ESP-IDF at the pinned commit
+        if: steps.idf-cache.outputs.cache-hit != 'true'
+        run: tools/ci/install-idf.sh "$IDF_DIR"
+
+      - name: Cache component manager downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/Espressif/ComponentManager
+          key: components-${{ hashFiles('**/idf_component.yml') }}
+          restore-keys: components-
+
+      - name: Build bridge, speaker-control overlay, proof of concept and benchmark
+        run: |
+          . "$IDF_DIR/export.sh" > /dev/null
+          tools/ci/build-firmware.sh bridge spk poc bench
+          idf.py -B build-wrover size
+
+      - name: Package release files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          . "$IDF_DIR/export.sh" > /dev/null
+          tools/ci/package.sh build-wrover dist "$VERSION"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: aptx-bridge-${{ steps.version.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [host-tests, firmware]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: aptx-bridge-${{ needs.firmware.outputs.version }}
+          path: dist
+      - name: Release notes
+        env:
+          VERSION: ${{ needs.firmware.outputs.version }}
+        run: python3 -c 'import os,sys; sys.stdout.write(open("tools/ci/release-notes.md").read().replace("@VERSION@", os.environ["VERSION"]))' > release-notes.md
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          body_path: release-notes.md
+          generate_release_notes: true
+          fail_on_unmatched_files: true

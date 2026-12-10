@@ -7,6 +7,5 @@ dependencies.lock
 *.local
 *:Zone.Identifier
 __pycache__/
-sdkconfig.wrover
-sdkconfig.wroom
 sdkconfig.*.old
+dist/

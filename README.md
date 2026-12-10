@@ -1,5 +1,7 @@
 # sendspin-aptx-bridge
 
+[![build](https://github.com/gyimesibalazs/sendspin-aptx-bridge/actions/workflows/build.yml/badge.svg)](https://github.com/gyimesibalazs/sendspin-aptx-bridge/actions/workflows/build.yml)
+
 ESP32 firmware that shows up in [Music Assistant](https://music-assistant.io)
 as a [Sendspin](https://components.espressif.com/components/sendspin/sendspin-cpp) player and forwards the audio
 to a Bluetooth speaker over A2DP, with **aptX HD**, **aptX** or **SBC**.
@@ -21,8 +23,7 @@ without a phone, a computer or a cloud service in between.
   one the speaker offers) and switchable at run time. aptX and aptX HD come
   from the vendored [libfreeaptx](https://github.com/iamthehorker/libfreeaptx)
   plus a bit-exact faster encoder; SBC from Espressif's `esp_audio_codec`.
-- **48 kHz / 24-bit** for aptX HD on boards with PSRAM (44.1 kHz and 16-bit
-  are settings). aptX and SBC receive 16-bit samples.
+- **48 kHz / 24-bit** for aptX HD (44.1 kHz and 16-bit are settings). aptX and SBC receive 16-bit samples.
 - **Speaker handling**: finds the speaker by name or address, remembers the
   bond, reconnects on its own, asks for the piconet master role (more robust
   next to Wi-Fi), AVRCP absolute volume.
@@ -38,33 +39,79 @@ See [Limitations](#limitations).
 
 | Board | Status |
 |---|---|
-| ESP32 with PSRAM (WROVER, WROVER-E) | **Supported.** The PSRAM holds the network buffer, so Music Assistant can send well ahead of playback. |
-| ESP32 without PSRAM (WROOM) | Builds, but the full bridge does not fit in internal RAM: the Sendspin client cannot start next to Wi-Fi and Bluetooth Classic. |
+| ESP32 with PSRAM (WROVER, WROVER-E), chip revision 3 or later | **Required.** The PSRAM holds the network buffer, so Music Assistant can send well ahead of playback. |
+| ESP32 without PSRAM (WROOM) | Not supported: the Sendspin client does not fit next to Wi-Fi and Bluetooth Classic in internal RAM. |
 | ESP32-S2/S3/C3/C5/C6 | Not supported: no Bluetooth Classic, so no A2DP. |
 
-Only the original ESP32 has Bluetooth Classic. A 4 MB flash is enough.
+Only the original ESP32 has Bluetooth Classic. A 4 MB flash is enough. On a
+board without working PSRAM the firmware does not start; the serial log says
+why.
 
 The speaker must support A2DP sink; aptX or aptX HD are used when it offers
 them.
 
 ## Building
 
-Requirements: ESP-IDF at the commit pinned in
-[`docs/DECISIONS.md`](docs/DECISIONS.md). The A2DP source API for external
-codecs (needed for aptX) exists only on ESP-IDF master, not in a release yet.
-The build warns when a different ESP-IDF commit is active.
+Requirements: ESP-IDF at the master commit in
+[`tools/ci/idf-version`](tools/ci/idf-version). The A2DP source API for
+external codecs (needed for aptX) exists only on ESP-IDF master, not in a
+release yet. The build warns when a different ESP-IDF commit is active;
+`tools/ci/install-idf.sh` installs exactly the pinned one.
 
 ```sh
 . ~/esp/esp-idf/export.sh
-idf.py -B build-wrover build      # ESP32 with PSRAM
-idf.py -B build-wroom build       # ESP32 without PSRAM
+idf.py -B build-wrover build
 ```
 
-The board configuration follows the build directory name (`build-wrover`,
-`build-wroom`) or `-DBOARD=wrover|wroom`. Managed components (sendspin-cpp,
-mDNS, the SBC codec) are fetched on the first build.
+Managed components (sendspin-cpp, mDNS, the SBC codec) are fetched on the
+first build. Optional variants and the CI scripts are described in
+[`tools/README.md`](tools/README.md).
 
-## Flashing
+## Download
+
+Every push to `main` builds the firmware on GitHub Actions (the files are
+attached to the workflow run), and every version tag publishes them on the
+[Releases](https://github.com/gyimesibalazs/sendspin-aptx-bridge/releases)
+page:
+
+| File | Use |
+|---|---|
+| `aptx-bridge-<version>-full.bin` | First install: bootloader, partition table and app in one image, written at offset `0x0`. |
+| `aptx-bridge-<version>-app.bin` | Update: the app alone, written at `0x10000`. |
+| `aptx-bridge-<version>-bootloader.bin`, `-partition-table.bin`, `-flash_args.txt` | The separate images and their offsets, for `esptool write-flash @aptx-bridge-<version>-flash_args.txt`. |
+| `aptx-bridge-<version>.elf` | Symbols for decoding a crash backtrace; not flashed. |
+| `SHA256SUMS` | Checksums. |
+
+### Flashing a release
+
+**First install.** Write the full image at offset 0, with
+[esptool](https://docs.espressif.com/projects/esptool/) or a web flasher
+such as the [ESP Tool](https://espressif.github.io/esptool-js/) page in a
+Chromium-based browser (address `0x0`):
+
+```sh
+esptool --chip esp32 write-flash 0x0 aptx-bridge-<version>-full.bin
+```
+
+The full image also covers the settings area (NVS) and erases it: Wi-Fi
+credentials, the speaker bond and the Music Assistant pairing are gone
+afterwards. Use it for a new board, or on purpose for a clean start.
+
+**Update.** Write the app image alone at `0x10000`:
+
+```sh
+esptool --chip esp32 write-flash 0x10000 aptx-bridge-<version>-app.bin
+```
+
+This keeps the settings, the speaker bond and the Music Assistant pairing.
+Writing the three separate images with `@aptx-bridge-<version>-flash_args.txt`
+keeps them too (run it in the folder that holds the files); use them
+instead of the app alone when a release says the bootloader or the
+partition table changed. Only the full image and a full chip erase remove
+the settings. In a web flasher, add only the app file at `0x10000` and
+leave any "erase flash" option off.
+
+## Flashing a local build
 
 With a serial port the host can reach directly:
 
@@ -169,7 +216,8 @@ to look when the sound drops out.
 | `components/config/` | Settings, serial console, Wi-Fi station |
 | `test/host/` | Host test suite (CMake + CTest, no hardware needed) |
 | `test/bench/` | On-device encoder benchmark |
-| `tools/` | Board configurations, flashing and console scripts |
+| `tools/` | Build configuration, CI scripts, flashing and console scripts |
+| `.github/workflows/` | CI: host tests, firmware builds, release files |
 | `docs/` | Plan and design decisions |
 
 Host tests:
@@ -177,7 +225,7 @@ Host tests:
 ```sh
 cmake -S test/host -B build-host -G "Unix Makefiles"
 cmake --build build-host -j
-ctest --test-dir build-host --output-on-failure
+ctest --test-dir build-host --output-on-failure -LE bench   # without the encoder benchmark
 ```
 
 ## Documentation

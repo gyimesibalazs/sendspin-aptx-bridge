@@ -1829,15 +1829,6 @@ static void gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
         }                                                                \
     } while (0)
 
-/* Internal heap after each start-up step: on a board without PSRAM the
- * radio stacks take most of it, and this shows which step leaves how much. */
-static void init_heap_log(const char *step)
-{
-    const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
-    ESP_LOGI(TAG, "heap after %s: internal free %u largest %u", step, (unsigned)heap_caps_get_free_size(caps),
-             (unsigned)heap_caps_get_largest_free_block(caps));
-}
-
 esp_err_t bt_source_init(const bt_source_config_t *cfg)
 {
     if (cfg == NULL || m.q != NULL) {
@@ -1881,18 +1872,15 @@ esp_err_t bt_source_init(const bt_source_config_t *cfg)
 
     /* Classic only: hand the BLE controller memory back to the heap. */
     RETURN_ON_ERR(esp_bt_controller_mem_release(ESP_BT_MODE_BLE));
-    init_heap_log("ble released");
     esp_bt_controller_config_t ctrl_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
     RETURN_ON_ERR(esp_bt_controller_init(&ctrl_cfg));
     RETURN_ON_ERR(esp_bt_controller_enable(ESP_BT_MODE_CLASSIC_BT));
-    init_heap_log("controller");
     /* before anything transmits: inquiry and paging use the power set here */
     bt_link_apply_tx_power();
     esp_bluedroid_config_t bd_cfg = BT_BLUEDROID_INIT_CONFIG_DEFAULT();
     bd_cfg.ssp_en = true;
     RETURN_ON_ERR(esp_bluedroid_init_with_cfg(&bd_cfg));
     RETURN_ON_ERR(esp_bluedroid_enable());
-    init_heap_log("bluedroid");
 
     RETURN_ON_ERR(esp_bt_gap_set_device_name(m.device_name));
     RETURN_ON_ERR(esp_bt_gap_register_callback(gap_cb));
@@ -1925,7 +1913,6 @@ esp_err_t bt_source_init(const bt_source_config_t *cfg)
 
     RETURN_ON_ERR(esp_a2d_register_callback(a2d_cb));
     RETURN_ON_ERR(esp_a2d_source_init());
-    init_heap_log("avrcp+a2dp");
 
     /* Connectable so the speaker can reconnect to us; not discoverable outside a pairing window. */
     RETURN_ON_ERR(esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_NON_DISCOVERABLE));

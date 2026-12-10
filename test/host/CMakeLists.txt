@@ -102,9 +102,18 @@ target_include_directories(config_host PUBLIC
 target_compile_definitions(config_host PUBLIC CFG_HOST_TEST)
 target_compile_options(config_host PRIVATE -Wall -Wextra -Werror)
 
+# components/speaker_ctl: the protocol part only (frame building, parsing,
+# decoding); the RFCOMM transport is target-only.
+add_library(speaker_ctl_host STATIC
+    "${FIRMWARE_COMPONENTS_DIR}/speaker_ctl/spk_proto.c")
+target_include_directories(speaker_ctl_host PUBLIC
+    "${FIRMWARE_COMPONENTS_DIR}/speaker_ctl/include")
+target_compile_options(speaker_ctl_host PRIVATE -Wall -Wextra -Werror)
+
 # --- Test groups --------------------------------------------------------------
 
 add_subdirectory(freeaptx)
 add_subdirectory(codec)
 add_subdirectory(audio_pipe)
 add_subdirectory(config)
+add_subdirectory(speaker_ctl)

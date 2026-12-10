@@ -1,0 +1,29 @@
+menu "Speaker control channel (speaker_ctl)"
+
+    config SPEAKER_CTL
+        bool "Read speaker settings over the vendor control channel (proof of concept)"
+        depends on BT_CLASSIC_ENABLED
+        default n
+        select BT_SPP_ENABLED
+        select BT_SDP_COMMON_ENABLED
+        help
+            Adds the "spk" console command, which opens the speaker's vendor
+            control channel (RFCOMM) next to the A2DP link and reads its
+            settings: EQ preset and custom curve, battery, firmware and
+            more (Soundcore Motion+ protocol, read requests only). Needs the
+            Serial Port Profile and the SDP client of the Bluetooth stack,
+            which this option turns on; they add code and RAM even while the
+            channel is closed, so the normal build leaves it off. Built by the
+            "spk" overlay: idf.py -B build-spk-wrover -DOVERLAY=spk build.
+
+    config SPEAKER_CTL_IDLE_S
+        int "Close the control channel after this many seconds without a query"
+        depends on SPEAKER_CTL
+        range 5 3600
+        default 30
+        help
+            The RFCOMM channel shares the speaker's radio link with the audio
+            stream. It is opened by a query and closed again after this idle
+            time, so it does not stay open for good.
+
+endmenu

@@ -3,12 +3,10 @@ menu "aptX bridge proof of concept"
 config POC_PIPE_MS
     int "Audio pipe depth (ms)"
     range 40 1000
-    default 300 if SPIRAM
-    default 100
+    default 300
     help
         Depth of the PCM pipe between the test-signal generator and the
-        Bluetooth stream task. Without external RAM it is taken from internal
-        RAM, which the Bluetooth stack also needs.
+        Bluetooth stream task.
 
 config POC_WIFI_SCAN
     bool "Periodic Wi-Fi scan at start"

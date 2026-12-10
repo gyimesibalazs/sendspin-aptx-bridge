@@ -30,18 +30,16 @@
  *   speaker_name   empty (none)
  *   codec          auto (aptX HD, then aptX, then SBC)
  *   delay          200 ms (Sendspin output delay: the speaker's own latency)
- *   ring           200 ms (PCM ring depth); 100 ms on a board without PSRAM,
- *                  where the ring takes internal RAM
+ *   ring           200 ms (PCM ring depth)
  *   volume         50
  *   transport      auto (FLAC preferred, PCM offered as well)
  *   rate           sampling rate of the whole chain (Sendspin, pipe,
- *                  Bluetooth), 44100 | 48000; 48000 with PSRAM, 44100
- *                  without (see cfg_default_rate())
+ *                  Bluetooth), 44100 | 48000; default 48000
  *   bits           sample width taken from Sendspin and carried to the
- *                  encoder, 16 | 24; 24 with PSRAM, 16 without. 24 bits
- *                  reach the codec only with aptX HD; SBC and classic aptX
- *                  carry 16 (the bridge then asks Sendspin for 16 bits).
- *   sendspin_buf   0 (Sendspin audio buffer sized for the board)
+ *                  encoder, 16 | 24; default 24. 24 bits reach the codec
+ *                  only with aptX HD; SBC and classic aptX carry 16 (the
+ *                  bridge then asks Sendspin for 16 bits).
+ *   sendspin_buf   0 (the Sendspin library's default audio buffer)
  *   sendspin_guest off (only paired servers may play; see sendspin_player.h)
  *   bt_afh         auto (keep Bluetooth off the connected Wi-Fi channel) | off
  *   bt_role        master (ask for the piconet master role on the audio
@@ -65,12 +63,9 @@ extern "C" {
 
 #define CFG_DEFAULT_OUTPUT_DELAY_MS 200
 #define CFG_DEFAULT_RING_MS         200
-#define CFG_DEFAULT_RING_MS_NO_PSRAM 100
 #define CFG_DEFAULT_VOLUME          50
 #define CFG_DEFAULT_RATE            48000
 #define CFG_DEFAULT_BITS            24
-#define CFG_DEFAULT_RATE_NO_PSRAM   44100
-#define CFG_DEFAULT_BITS_NO_PSRAM   16
 
 /* What changed, passed to change listeners. */
 typedef enum {
@@ -124,7 +119,7 @@ uint32_t cfg_get_output_delay_ms(void);
 uint32_t cfg_get_ring_ms(void);
 uint32_t cfg_get_volume(void);
 cfg_transport_t cfg_get_transport(void);
-/* KiB; 0 = sized for the board. */
+/* KiB; 0 = the Sendspin library's default. */
 uint32_t cfg_get_sendspin_buf_kb(void);
 /* Whether servers without a pairing record may play (unpaired access). */
 bool cfg_get_sendspin_guest(void);

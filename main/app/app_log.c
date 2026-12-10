@@ -9,12 +9,12 @@
  * packet deadline), and lines logged by the Wi-Fi and network tasks slow
  * down the delivery of audio and of time-sync replies.
  *
- * Here the log hook formats the line into a ring buffer (in PSRAM when
- * there is PSRAM) and returns; a low-priority task writes the buffer to the
- * console. When the ring is full the line is dropped and counted, and the
- * count is printed once there is room again; a task is never held up by
- * the console. Lines from interrupt context and before the scheduler runs
- * go straight to the previous output function.
+ * Here the log hook formats the line into a ring buffer in PSRAM and
+ * returns; a low-priority task writes the buffer to the console. When the
+ * ring is full the line is dropped and counted, and the count is printed
+ * once there is room again; a task is never held up by the console.
+ * Lines from interrupt context and before the scheduler runs go straight
+ * to the previous output function.
  *
  * Console replies (printf) and the prompt do not pass through here; they
  * may interleave with buffered log lines.
@@ -31,8 +31,7 @@
 
 #include "app_log.h"
 
-#define RING_PSRAM     16384
-#define RING_INTERNAL  4096
+#define RING_BYTES     16384   /* in PSRAM */
 #define TASK_STACK     2560
 #define TASK_PRIO      1
 
@@ -89,14 +88,14 @@ void app_log_start(void)
     if (s_ring != NULL) {
         return;
     }
-    bool psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
-    s_ring = psram ? xRingbufferCreateWithCaps(RING_PSRAM, RINGBUF_TYPE_NOSPLIT, MALLOC_CAP_SPIRAM)
-                   : xRingbufferCreate(RING_INTERNAL, RINGBUF_TYPE_NOSPLIT);
+    /* Without the ring (no PSRAM) lines go straight to the console as
+     * before; the application then refuses to start anyway. */
+    s_ring = xRingbufferCreateWithCaps(RING_BYTES, RINGBUF_TYPE_NOSPLIT, MALLOC_CAP_SPIRAM);
     if (s_ring == NULL) {
         return;
     }
     if (xTaskCreatePinnedToCore(writer_task, "log", TASK_STACK, NULL, TASK_PRIO, NULL, tskNO_AFFINITY) != pdPASS) {
-        vRingbufferDelete(s_ring);
+        vRingbufferDeleteWithCaps(s_ring);
         s_ring = NULL;
         return;
     }

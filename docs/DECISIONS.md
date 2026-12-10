@@ -7,7 +7,7 @@ here; they belong to the gate reports.
 
 | Item | Pin |
 |------|-----|
-| ESP-IDF | master `cdac4ae79ef57e1fdf687468f907ef855bc3ad1e` (v6.3-dev). Checked at configure time by `tools/cmake/board.cmake` (warning on mismatch). |
+| ESP-IDF | one master commit (v6.3-dev), recorded only in `tools/ci/idf-version`. `tools/cmake/board.cmake` reads it and warns at configure time when the active ESP-IDF is at another commit; the CI build installs exactly that commit. |
 | Toolchain | the one installed by that ESP-IDF commit (`xtensa-esp-elf` esp-16.2.0_20261109, GCC 16.2) |
 | libfreeaptx | `476e2d56b0374c643c50bc37ab5cfee3012e2144`, vendored unmodified in `components/freeaptx` (see its README) |
 | Flash tools | esptool 5.7 and pyserial 3.5 in the Windows Python used by `tools/` |
@@ -19,71 +19,96 @@ A2DP tests: the API and the stack behaviour behind it are still changing.
 
 ## Build and board configuration
 
-- Two board configurations, chosen by `BOARD` or the build directory name:
-  `wrover` (PSRAM used) and `wroom` (no PSRAM). Shared settings live in
-  `sdkconfig.defaults`, the differences in `sdkconfig.defaults.<board>`; each
-  board has its own `sdkconfig.<board>`. Code asks the heap and never assumes
-  PSRAM.
+- One board configuration: an ESP32 with PSRAM (WROVER class), in
+  `sdkconfig.defaults`. Boards without PSRAM are not supported: the Sendspin
+  client with its buffers does not fit next to Wi-Fi and Bluetooth Classic
+  in internal RAM, and a reduced configuration would leave too little
+  network buffer to ride out the time the radio spends on Bluetooth.
+  Optional variants are overlays (`-DOVERLAY=<name>`,
+  `tools/sdkconfig.overlay.<name>`). Each build directory keeps its own
+  `sdkconfig`.
+- Missing PSRAM stops the device instead of running degraded:
+  `SPIRAM_IGNORE_NOTFOUND` is off, so the startup code aborts when the chip
+  does not answer, and the application checks again before it starts
+  anything (`mem_report_require_psram()`), logging the reason repeatedly
+  and doing nothing else. The build itself refuses a configuration without
+  `CONFIG_SPIRAM` or with `SPIRAM_IGNORE_NOTFOUND` (`board_check_config()`,
+  and an `#error` in `main/mem_report.c`).
 - The build includes only `main`, `esp_psram` and their dependencies
   (`COMPONENTS`). `esp_psram` must stay in the build: a component outside the
-  build has no Kconfig, and the PSRAM lines of the board defaults would be
-  dropped silently. `board_check_config()` stops the build if the board's
-  PSRAM setting did not survive.
+  build has no Kconfig, and the PSRAM lines of the defaults would be
+  dropped silently.
 - Partition table: NVS, PHY data, one 3 MB factory app; no OTA on 4 MB flash.
-- CPU 240 MHz, flash DIO 80 MHz, `-O2` for the whole image, FreeRTOS tick
+- CPU 240 MHz, flash QIO 80 MHz, `-O2` for the whole image, FreeRTOS tick
   1 kHz, run-time statistics on (per-task CPU), task watchdog on with panic.
 - C++: the toolchain default standard (gnu++26) covers C++20. Exceptions and
   RTTI are off (ESP-IDF default); a component that needs them must say so.
 
 ## Memory
 
-- WROVER: flash in QIO mode and PSRAM at 80 MHz (`sdkconfig.defaults.wrover`).
-  Most code runs from flash through the cache and the large buffers live in
-  PSRAM. With DIO flash and 40 MHz PSRAM, streaming aptX HD left each core
+- Flash in QIO mode and PSRAM at 80 MHz. Most code runs from flash through the cache and the large buffers live in
+  PSRAM. With DIO flash and 40 MHz PSRAM, streaming aptX HD leaves each core
   only a small idle margin, and the extra load when a stream starts (the
   Sendspin server sends its buffer ahead while the Bluetooth stream starts)
-  starved an idle task for longer than the task watchdog allows, which reset
-  the device. QIO doubles the flash read bandwidth and 80 MHz the PSRAM
+  can starve an idle task for longer than the task watchdog allows, which
+  resets the device. QIO doubles the flash read bandwidth and 80 MHz the PSRAM
   bandwidth, so each cache miss costs about half as long; the Bluetooth
   stack, FLAC decoding and the Wi-Fi tasks gain the most, and each change
   helps on its own.
 - IRAM is the tight static resource with Wi-Fi and Bluedroid together. The
-  common configuration turns the Wi-Fi and lwIP IRAM speed optimisations
-  off. The PSRAM board turns the Wi-Fi ones (`ESP_WIFI_IRAM_OPT`,
-  `ESP_WIFI_RX_IRAM_OPT`) back on: its image leaves room for them, and from
-  flash the Wi-Fi driver's hot paths miss the cache more often because
-  PSRAM traffic shares the bus, so Wi-Fi takes more of core 0, which it
-  shares with the Bluetooth controller and host. SoftAP support is off.
-- Wi-Fi RX buffers and block-ack window are set to the ESP-IDF no-PSRAM values
-  for both boards. With PSRAM enabled ESP-IDF raises them by default, and the
-  static RX buffers must be in internal DMA-capable RAM, so the PSRAM board
-  would otherwise have less internal heap than the board without PSRAM. On the
-  PSRAM board ESP-IDF also forces static Wi-Fi TX buffers (internal RAM,
-  allocated at init); the player transmits little (acknowledgements, short
-  protocol messages), so their number is halved there.
+  lwIP IRAM speed optimisations and the extra Wi-Fi one are off. The main
+  and RX Wi-Fi ones (`ESP_WIFI_IRAM_OPT`, `ESP_WIFI_RX_IRAM_OPT`) stay on:
+  the image leaves room for them, and from flash the Wi-Fi driver's hot
+  paths miss the cache more often because PSRAM traffic shares the bus, so
+  Wi-Fi takes more of core 0, which it shares with the Bluetooth controller
+  and host. SoftAP support is off.
+- Wi-Fi RX buffers and block-ack window are set to the values ESP-IDF uses
+  without PSRAM. With PSRAM enabled ESP-IDF raises them by default, and the
+  static RX buffers must be in internal DMA-capable RAM, which the radio
+  stacks need. With PSRAM ESP-IDF also forces static Wi-Fi TX buffers
+  (internal RAM, allocated at init); the player transmits little
+  (acknowledgements, short protocol messages), so their number is halved.
 - TCP receive window and socket mailbox are raised well above the lwIP
   defaults. Audio and the Sendspin time-sync messages share one TCP
   connection; with a window of a few segments the receiver takes little
   more than the audio rate while the radio is shared with Bluetooth, the
   server's backlog grows, time-sync replies arrive too late to be used,
   clock sync is lost and the player's buffer runs dry. The window's
-  segments sit in Wi-Fi RX buffers, which are in PSRAM on the PSRAM board;
-  on the board without PSRAM this costs internal RAM the bridge does not
-  have anyway.
-- WROVER: task stacks may be placed in PSRAM when a task asks for it
+  segments sit in Wi-Fi RX buffers, which are in PSRAM.
+- Task stacks may be placed in PSRAM when a task asks for it
   (`FREERTOS_TASK_CREATE_ALLOW_EXT_MEM`); the Sendspin library's protocol
   and HTTP server tasks do. Such a task must never write flash or be timing
   critical: it cannot run while the flash cache is disabled.
-- WROVER: Wi-Fi/lwIP and Bluedroid allocations prefer PSRAM; BSS and task
+- Wi-Fi/lwIP and Bluedroid allocations prefer PSRAM; BSS and task
   stacks stay internal. `malloc()` keeps blocks up to 16 KB internal: the aptX
   encoder context is a plain `malloc()` inside libfreeaptx and must not land
   in PSRAM.
-- WROVER requires ESP32 revision 3 or later (`ESP32_REV_MIN_3`): older chips
-  need the PSRAM cache workaround, which adds memory barriers to all code.
-  WROVER-E modules are revision 3. The WROOM configuration runs on any
-  revision.
+- The image requires ESP32 revision 3 or later (`ESP32_REV_MIN_3`): older
+  chips need the PSRAM cache workaround, which adds memory barriers to all
+  code. WROVER-E modules are revision 3.
 - The ESP32 maps at most 4 MB of PSRAM into its address space; a module with
   an 8 MB chip boots with 4 MB usable and a warning.
+
+## Continuous integration and releases
+
+- `.github/workflows/build.yml` runs the host tests and builds the bridge,
+  the `spk` overlay, the proof of concept and the benchmark; the steps are
+  scripts in `tools/ci/` so they run the same way locally.
+- ESP-IDF is installed natively at the pinned commit (shallow fetch of that
+  commit and its submodules, `install.sh esp32`), and the tree and its tools
+  are cached per commit. The `espressif/idf` container images are built for
+  releases and moving branches; checking out another commit inside one
+  still needs that commit's submodules and toolchain, so it saves nothing
+  and adds a second toolchain to keep apart.
+- Release files are named after `git describe`. The merged image
+  (`-full.bin`) starts at 0x0 and `merge-bin` fills the gaps between the
+  images with 0xFF, so it also overwrites the NVS partition: it is for a
+  first install. An update writes the app image alone (or bootloader,
+  partition table and app at their offsets), which leaves NVS and with it
+  the settings and pairings untouched.
+- `dependencies.lock` is not versioned, so a CI build resolves the managed
+  components' version ranges afresh; the direct dependencies are pinned
+  exactly or to patch releases in the components' `idf_component.yml`.
 
 ## Bluetooth
 
@@ -265,7 +290,7 @@ A2DP tests: the API and the stack behaviour behind it are still changing.
   logging task wait until its line is transmitted. Lines logged by the
   Bluetooth stack's tasks, the stream task or the network tasks then hold
   up the audio link and the delivery of audio. The bridge formats log lines
-  into a ring buffer (PSRAM when available) and a low-priority task writes
+  into a ring buffer in PSRAM and a low-priority task writes
   them out; when the ring is full lines are dropped and counted, never
   waited for. Console replies are written directly.
 
@@ -278,11 +303,8 @@ A2DP tests: the API and the stack behaviour behind it are still changing.
   that a speaker without the configured rate for a codec cannot fall back
   to the other rate for that codec; the codec preference falls through to
   the next codec instead.
-- Defaults: 48 kHz / 24-bit on boards with PSRAM, 44.1 kHz / 16-bit
-  without. 48 kHz is the rate most streaming sources and the server's own
-  processing use, and AOSP pairs aptX HD with it; without PSRAM the pipe
-  and the stream task's PCM buffer are internal RAM, and a 24-bit, 48 kHz
-  pipe of the same duration is more than twice as large.
+- Defaults: 48 kHz / 24-bit. 48 kHz is the rate most streaming sources and
+  the server's own processing use, and AOSP pairs aptX HD with it.
 - 24 bits travel end to end only where the codec carries them: the pipe
   holds 24-bit samples in `int32_t`, and aptX HD encodes them unchanged
   (`aptx24_encode`, bit-exact against the stock encoder). SBC and classic

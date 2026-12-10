@@ -7,7 +7,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "esp_heap_caps.h"
-#include "esp_memory_utils.h"
 #include "esp_timer.h"
 
 #include "audio_pipe_port.h"
@@ -84,25 +83,10 @@ uint64_t ap_port_now_ms(void)
     return (uint64_t)esp_timer_get_time() / 1000u;
 }
 
-void *ap_port_ring_alloc(size_t bytes, bool *word_only)
+void *ap_port_ring_alloc(size_t bytes)
 {
-    *word_only = false;
-    if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0) {
-        return heap_caps_malloc_prefer(bytes, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
-                                       MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    }
-    /* Without PSRAM the ring would take internal data RAM, which the radio
-     * stacks and the network player need. The instruction RAM the code
-     * leaves free is part of the heap but takes 32-bit accesses only (a byte
-     * access raises an exception); nothing else in the firmware can use it,
-     * and the ring is copied in whole 4-byte frames anyway. */
-    void *mem = heap_caps_malloc(bytes, MALLOC_CAP_EXEC | MALLOC_CAP_32BIT);
-    if (mem != NULL && esp_ptr_in_iram(mem) && ((uintptr_t)mem & 3u) == 0) {
-        *word_only = true;
-        return mem;
-    }
-    heap_caps_free(mem);
-    return heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    return heap_caps_malloc_prefer(bytes, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
+                                   MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 }
 
 void ap_port_ring_free(void *mem)

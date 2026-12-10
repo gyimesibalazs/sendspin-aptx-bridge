@@ -15,7 +15,7 @@
 
 #include "esp_err.h"
 
-/* Empties the store, clears every injected fault and reports PSRAM. */
+/* Empties the store and clears every injected fault. */
 void fake_reset(void);
 /* Next cfg_port_open() returns err (ESP_OK to undo). */
 void fake_fail_open(esp_err_t err);
@@ -24,8 +24,6 @@ void fake_fail_writes(esp_err_t err);
 /* Number of successful set/erase calls since fake_reset(). */
 unsigned fake_write_count(void);
 void fake_set_mac(const uint8_t mac[6]);
-/* What cfg_port_has_psram() reports (true after fake_reset()). */
-void fake_set_psram(bool present);
 
 /* Seed or inspect the store directly (bypassing the settings code). */
 void fake_put_str(const char *key, const char *val);

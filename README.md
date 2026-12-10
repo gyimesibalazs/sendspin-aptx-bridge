@@ -69,15 +69,23 @@ first build. Optional variants and the CI scripts are described in
 
 ## Download
 
-Every push to `main` builds the firmware on GitHub Actions (the files are
-attached to the workflow run), and every version tag publishes them on the
+Latest release:
+
+- **[aptx-bridge-full.bin](https://github.com/gyimesibalazs/sendspin-aptx-bridge/releases/latest/download/aptx-bridge-full.bin)**:
+  first install, written at `0x0` (erases the settings, see below)
+- **[aptx-bridge-app.bin](https://github.com/gyimesibalazs/sendspin-aptx-bridge/releases/latest/download/aptx-bridge-app.bin)**:
+  update, written at `0x10000` (keeps the settings and pairings)
+
+These two links always point at the newest release. Every version tag
+publishes the full set of files on the
 [Releases](https://github.com/gyimesibalazs/sendspin-aptx-bridge/releases)
-page:
+page, and every push to `main` builds them on GitHub Actions (attached to the
+workflow run):
 
 | File | Use |
 |---|---|
-| `aptx-bridge-<version>-full.bin` | First install: bootloader, partition table and app in one image, written at offset `0x0`. |
-| `aptx-bridge-<version>-app.bin` | Update: the app alone, written at `0x10000`. |
+| `aptx-bridge-<version>-full.bin` (also `aptx-bridge-full.bin`) | First install: bootloader, partition table and app in one image, written at offset `0x0`. |
+| `aptx-bridge-<version>-app.bin` (also `aptx-bridge-app.bin`) | Update: the app alone, written at `0x10000`. |
 | `aptx-bridge-<version>-bootloader.bin`, `-partition-table.bin`, `-flash_args.txt` | The separate images and their offsets, for `esptool write-flash @aptx-bridge-<version>-flash_args.txt`. |
 | `aptx-bridge-<version>.elf` | Symbols for decoding a crash backtrace; not flashed. |
 | `SHA256SUMS` | Checksums. |

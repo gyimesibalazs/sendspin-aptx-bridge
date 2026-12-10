@@ -120,6 +120,17 @@ jobs:
         with:
           name: aptx-bridge-${{ needs.firmware.outputs.version }}
           path: dist
+      # Copies of the two images most people need under names without the
+      # version, so a fixed link (releases/latest/download/<name>) always
+      # points at the newest release.
+      - name: Version-free names
+        env:
+          VERSION: ${{ needs.firmware.outputs.version }}
+        run: |
+          cd dist
+          cp "aptx-bridge-$VERSION-full.bin" aptx-bridge-full.bin
+          cp "aptx-bridge-$VERSION-app.bin" aptx-bridge-app.bin
+          sha256sum aptx-bridge-full.bin aptx-bridge-app.bin >> SHA256SUMS
       - name: Release notes
         env:
           VERSION: ${{ needs.firmware.outputs.version }}
